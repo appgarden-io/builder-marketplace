@@ -1,8 +1,13 @@
 # AppGarden Builder
 
 Create and deploy AppGarden internal Apps — and keep the AppGarden team on call — right
-inside Claude Code. This repo only ever contains **released** versions; add it and install,
-no ref pinning needed:
+inside Claude Code. This repo only ever contains **released** versions.
+
+> **Access is by invitation.** This is a private repo — if you can read this, your GitHub
+> account was granted access when AppGarden onboarded you. Need access for a teammate?
+> **ari@appgarden.io**
+
+**Install in Claude Code** (your GitHub sign-in is used automatically):
 
 ```
 /plugin marketplace add appgarden-io/builder-marketplace
