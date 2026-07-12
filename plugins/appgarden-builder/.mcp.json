@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "client-mcp": {
+    "appgarden-builder-mcp": {
       "type": "http",
       "url": "https://mcp.appgarden.io/mcp"
     }
