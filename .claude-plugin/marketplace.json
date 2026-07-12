@@ -8,7 +8,7 @@
     {
       "name": "appgarden-builder",
       "source": "./plugins/appgarden-builder",
-      "description": "AppGarden Builder — create/deploy internal Apps (Builder MCP + create-app, expert, escalate)"
+      "description": "AppGarden Builder — create/deploy internal Apps (Builder MCP + create-app, ask-appgarden-a-question, get-appgarden-answers, escalate)"
     }
   ]
 }

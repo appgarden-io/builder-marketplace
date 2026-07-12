@@ -1,16 +1,18 @@
 ---
 name: create-app
-description: Create and deploy a new AppGarden App for a Builder — generate the App from the Template, push it live, and start a local preview to build against. Fetches the Builder's Client coordinates from the AppGarden Client MCP (never guesses them). Use when someone wants to create, scaffold, or start a new app — triggers on "create an app", "new appgarden app", "make me an app", "scaffold an app", "start a new project".
+description: Create and deploy a new AppGarden App for a Builder — generate the App from the Template, register it, push it live, and start a local preview to build against. Fetches the Builder's Client coordinates from the AppGarden Builder MCP (never guesses them). Use when someone wants to create, scaffold, or start a new app — triggers on "create an app", "new appgarden app", "make me an app", "scaffold an app", "start a new project".
 ---
 
 # Create App
 
 Create a new AppGarden App for a Builder and get it live, then leave a local preview running so the
 two of you can start building it together. You run everything in the Builder's own environment. The
-AppGarden Client MCP creates the app's home for you (via `create_app_repo`) and hands back a
-credential, which you write into the Builder's local git so their computer can save and publish changes.
+AppGarden Builder MCP creates the app's home for you (via `create_app_repo`) and hands back a
+credential, which you write into the Builder's local git so their computer can save and publish changes;
+you then register the app (via `register_app`) so AppGarden knows it and lets it go live.
 This skill stores no Cloudflare credentials and stores nothing about the Builder server-side itself — it
-only fetches the Builder's Client coordinates from the AppGarden Client MCP and runs commands locally.
+only fetches the Builder's Client coordinates from the AppGarden Builder MCP, registers the new app,
+and runs commands locally.
 
 ## Talk to the Builder like they're not technical
 
@@ -54,6 +56,8 @@ Ask the Builder what they'd like to call the app. The name becomes part of the a
 can only use **lowercase letters, numbers, and hyphens**, must **start and end with a letter or
 number**, and must be **1 to 63 characters** long.
 
+- One name is not available: **`home`** — AppGarden reserves it for the Client's app homepage. If they
+  pick it, tell them gently that that name is reserved and help them choose another.
 - If their answer doesn't fit, gently suggest a tidied-up version (make it lowercase, turn spaces into
   hyphens) and confirm it with them before continuing.
 - Let them know plainly: **the name can't be changed once the app is created** — it's the web address.
@@ -84,8 +88,23 @@ Branch on the result before doing anything else:
   AppGarden once before this can work. Ask them to contact AppGarden at **ari@appgarden.io** so it can be
   approved. Then **stop**.
 
-Once you have `{ status: "created", cloneUrl, credential }`, set up the Builder's local git so it can
-save the returned credential, then bring the app down to their computer. **Handle the `credential` only
+Next, register the app with AppGarden. Registration is what lets the app go live and show up in the
+Client's app list, and it must happen **before** the first `git push` below. Call the MCP tool
+**`register_app`** yourself, silently — the repository is the `githubOrg` from Step 1 plus the
+confirmed name:
+
+```
+register_app({ repo: "<githubOrg>/<name>", slug: "<name>" })
+```
+
+- **`{ status: "registered", … }`** → carry on below.
+- **The tool errors** → **stop** — run nothing else (no clone, no push). Tell the Builder plainly that
+  something went wrong while setting up their app, share the exact error message so they can pass it on
+  to AppGarden (**ari@appgarden.io**), and don't try to work around it. (Once the problem is fixed it's
+  safe to run this step again — registering the same app twice is harmless.)
+
+Once the app is registered, set up the Builder's local git so it can save the `credential` that
+`create_app_repo` returned, then bring the app down to their computer. **Handle the `credential` only
 as described in the SECURITY RULES below — never put it in a command argument, a URL, or any printed
 text.** Run all of this yourself, silently:
 
