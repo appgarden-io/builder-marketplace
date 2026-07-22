@@ -1,7 +1,7 @@
 {
   "name": "appgarden-builder",
   "description": "AppGarden Builder — create and deploy internal Apps: Builder MCP + create-app, ask-appgarden-a-question, get-appgarden-answers, and escalate skills",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "author": {
     "name": "AppGarden",
     "email": "ari@appgarden.io"

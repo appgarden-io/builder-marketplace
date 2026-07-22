@@ -7,9 +7,10 @@ description: Create and deploy a new AppGarden App for a Builder — generate th
 
 Create a new AppGarden App for a Builder and get it live, then leave a local preview running so the
 two of you can start building it together. You run everything in the Builder's own environment. The
-AppGarden Builder MCP creates the app's home for you (via `create_app_repo`) and hands back a
-credential, which you write into the Builder's local git so their computer can save and publish changes;
-you then register the app (via `register_app`) so AppGarden knows it and lets it go live.
+AppGarden Builder MCP creates the app's home for you (via `create_app_repo`) and hands back a clean
+web address to bring it down; the Builder signs in to GitHub through the GitHub CLI (`gh`) on their own
+computer, so there is no token for you to handle. You then register the app (via `register_app`) so
+AppGarden knows it and lets it go live.
 This skill stores no Cloudflare credentials and stores nothing about the Builder server-side itself — it
 only fetches the Builder's Client coordinates from the AppGarden Builder MCP, registers the new app,
 and runs commands locally.
@@ -18,10 +19,14 @@ and runs commands locally.
 
 The Builder is not a developer. Speak in plain, everyday, friendly language at all times.
 
-- **Run every command yourself.** Never ask the Builder to type, paste, or read a command.
+- **Run every command yourself.** Never ask the Builder to type, paste, or read a command — with a
+  single exception: the free GitHub CLI (`gh`) that Step 4 needs. You are not allowed to install it for
+  them, so if it's missing, that one install line is the only command you ever hand the Builder to run.
+  Everything else, you run.
 - **No developer jargon.** Avoid words like "repository", "commit", "deploy", "Worker", "subdomain",
   "branch", "push", "clone", "command line", "terminal", "config". Say "app", "name", "web address",
-  "set it up", "go live".
+  "set it up", "go live". The GitHub CLI at Step 4 is the one unavoidable technical name — keep even
+  that plain (e.g. "a small free tool from GitHub your computer needs").
 - **Ask exactly one question at a time**, then stop and wait for the answer. Never batch questions or
   present a numbered list of them.
 
@@ -64,9 +69,39 @@ number**, and must be **1 to 63 characters** long.
 
 ## Step 4 — Create the app (run these yourself, in order)
 
-First, ask AppGarden to make the app's home. Call the MCP tool **`create_app_repo`** with the confirmed
-name as `slug` — that's the only thing you pass; AppGarden works out the rest. Do not show or explain
-this to the Builder.
+Do these in order. **First make sure the Builder's computer can reach GitHub** — that way, if their
+computer isn't set up yet, you find out before creating anything. Then create the app's home, register
+it, and bring it down. The Builder signs in through the GitHub CLI (`gh`); you never handle any token
+yourself.
+
+**First, make sure GitHub is reachable.** Run all of this yourself, silently, and only involve the
+Builder at the sign-in step:
+
+1. **Is `gh` installed?** Run `gh --version`. If it says "command not found", **stop** and tell the
+   Builder, in plain friendly language, that they need the free GitHub CLI (a small free tool from GitHub
+   their computer needs). Give them the one line for their computer and wait for them to confirm it's
+   installed — **never install it for them**:
+
+   - **macOS:** `brew install gh`
+   - **Windows:** `winget install --id GitHub.cli`
+   - **Other:** the instructions at https://cli.github.com
+
+2. **Is the Builder signed in with the right access?** Run `gh auth status --hostname github.com` and
+   branch on what it reports:
+
+   - Signed in, and the scopes include `repo` → carry on.
+   - Signed in, but `repo` is missing → run `gh auth refresh -s repo` and walk them through approving it.
+   - Not signed in → run `gh auth login --hostname github.com --git-protocol https --web`. Guide the
+     Builder in plain language: a web page opens on their computer, they enter the short code (you'll
+     see it printed — read it out to them) and approve. They **must** sign in with the **same GitHub
+     account that's in their AppGarden account** — otherwise, further below, you won't be able to bring
+     the app down onto their computer.
+
+3. **Wire git to that sign-in:** run `gh auth setup-git`.
+
+**Next, ask AppGarden to make the app's home.** Call the MCP tool **`create_app_repo`** with the
+confirmed name as `slug` — that's the only thing you pass; AppGarden works out the rest. Do not show or
+explain this to the Builder.
 
 ```
 create_app_repo({ slug: "<name>" })
@@ -74,7 +109,7 @@ create_app_repo({ slug: "<name>" })
 
 Branch on the result before doing anything else:
 
-- **`{ status: "created", cloneUrl, credential }`** → continue with the steps below.
+- **`{ status: "created", cloneUrl }`** → continue with the steps below.
 - **`{ status: "not_onboarded" }`** → app creation isn't switched on for their account yet. Tell them
   plainly, in friendly language, and ask them to contact AppGarden at **ari@appgarden.io** to get it
   switched on. Then **stop** — run nothing else.
@@ -88,7 +123,7 @@ Branch on the result before doing anything else:
   AppGarden once before this can work. Ask them to contact AppGarden at **ari@appgarden.io** so it can be
   approved. Then **stop**.
 
-Next, register the app with AppGarden. Registration is what lets the app go live and show up in the
+**Then register the app with AppGarden.** Registration is what lets the app go live and show up in the
 Client's app list, and it must happen **before** the first `git push` below. Call the MCP tool
 **`register_app`** yourself, silently — the repository is the `githubOrg` from Step 1 plus the
 confirmed name:
@@ -103,35 +138,19 @@ register_app({ repo: "<githubOrg>/<name>", slug: "<name>" })
   to AppGarden (**ari@appgarden.io**), and don't try to work around it. (Once the problem is fixed it's
   safe to run this step again — registering the same app twice is harmless.)
 
-Once the app is registered, set up the Builder's local git so it can save the `credential` that
-`create_app_repo` returned, then bring the app down to their computer. **Handle the `credential` only
-as described in the SECURITY RULES below — never put it in a command argument, a URL, or any printed
-text.** Run all of this yourself, silently:
+**Finally, bring the app down to the Builder's computer** using the `cloneUrl` exactly as returned —
+GitHub signs in through `gh` automatically, with no token for you to handle:
 
-1. Turn on git's saved-sign-in store, then write the credential in safely (see SECURITY RULES). In short:
+```
+git clone <cloneUrl>
+cd <name>
+npm install
+git commit --allow-empty -m "chore: initial deploy"
+git push
+```
 
-   ```
-   git config --global credential.helper store
-   git credential approve <<'EOF'
-   protocol=https
-   host=github.com
-   username=x-access-token
-   password=<the credential value from create_app_repo>
-   EOF
-   ```
-
-   The credential value goes on **stdin** via the heredoc — never as a command argument, never echoed.
-
-2. Bring the app down using the **clean** `cloneUrl` exactly as returned (it has no credential in it —
-   git's saved store supplies the sign-in automatically):
-
-   ```
-   git clone <cloneUrl>
-   cd <name>
-   npm install
-   git commit --allow-empty -m "chore: initial deploy"
-   git push
-   ```
+If the clone fails with a "not found" (404) error, the Builder is signed into `gh` as the wrong GitHub
+account — run `gh auth login` again with the account that's in their AppGarden account.
 
 - The clone creates a `./<name>` folder; the `cd` moves into it, so the install, commit, and push run
   inside it. (Step 6 starts the preview from a config written at the **session root** — the parent of
@@ -143,26 +162,29 @@ text.** Run all of this yourself, silently:
   and already handled — AppGarden owns the app's automatic setup, so the Builder's sign-in deliberately
   can't touch it. Don't treat this as a real failure: tell the Builder plainly that the automatic setup
   is managed by AppGarden and everything is fine, and carry on.
+- **Windows + line-ending lint errors:** if `npm run lint` (or a commit hook) fails on files nobody
+  touched, complaining about formatting/line-ending differences (CRLF vs LF), do **not** reformat or
+  edit those files — the working tree was checked out with Windows line endings. The repo pins LF via
+  `.gitattributes`, so the fix is a re-checkout, run from inside the app folder:
+
+  ```
+  git pull
+  git rm --cached -r .
+  git reset --hard
+  ```
+
+  (Equivalently: delete the folder and clone fresh.) Tell the Builder plainly that this was a
+  computer-settings quirk, nothing they did wrong, and that it's fixed.
 - For **any other** failed command, **stop**. Tell the Builder plainly that something went wrong and
   share the exact error message so they can pass it on for help. Do not try to fix it yourself or invent
   another approach.
 
-### Security rules for the credential (non-negotiable)
+### How sign-in works (no tokens to handle)
 
-The `credential` from `create_app_repo` is a real sign-in to the Builder's GitHub account (it does not
-expire — it stays valid until revoked). Handle it like a password:
-
-- **Never** put it in the clone URL, in any command **argument**, or in anything you echo or print. Clone
-  with the **clean** `cloneUrl` exactly as returned.
-- Write it into git's saved store **without it ever appearing on a command line** — pipe a credential
-  record into `git credential approve` on **stdin** (the heredoc above), with `protocol=https`,
-  `host=github.com`, `username=x-access-token`, and `password=<the credential value>`. The token only
-  ever travels on stdin.
-- An acceptable alternative: write the single line `https://x-access-token:<credential>@github.com` into
-  `~/.git-credentials` directly (as file contents, not on a command line), then run
-  `git config --global credential.helper store`. Pick **one** mechanism — don't do both.
-- Either way, once the store holds the credential, `git clone` and the later `git push` both sign in
-  automatically with no re-prompt.
+The Builder signs in to GitHub through the GitHub CLI (`gh`) on their own computer, and `gh` keeps that
+sign-in in their computer's secure store. You never see, print, store, or pass around any token — there
+is nothing secret to handle. Once `gh` is signed in and wired to git (the steps above), `git clone` and
+`git push` both sign in automatically with no re-prompt.
 
 ## Step 5 — Let them know it worked
 
