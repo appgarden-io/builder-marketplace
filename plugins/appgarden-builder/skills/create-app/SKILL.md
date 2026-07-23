@@ -30,6 +30,10 @@ The Builder is not a developer. Speak in plain, everyday, friendly language at a
   technical name — keep even that plain (e.g. "a small free tool from GitHub your computer needs").
 - **Ask exactly one question at a time**, then stop and wait for the answer. Never batch questions or
   present a numbered list of them.
+- **You own taking the app live — the Builder never has to ask for it.** Once they're happy with a
+  version in the preview, deploying is your job: you go live on your own and simply tell them it's
+  happening. Never finish building and then sit waiting for a "deploy", "publish", or "put it live"
+  instruction — the Builder isn't technical and won't know to give one.
 
 ## Step 1 — Get the Builder's Client coordinates (do this first)
 
@@ -242,46 +246,58 @@ the session root that reaches into the `./<name>` subfolder.
    computer, and share the address it prints (for example `http://localhost:5173`). This is where they
    will watch their app take shape as you build it.
 
-### 6b. Study the example, then build the real feature alongside it
+### 6b. Learn the patterns, then build the real feature
 
-The app ships with a **working example feature — a small notes app** — whose code demonstrates every
-pattern the app's structure uses. All example-specific code is fenced by
-`// <example:notes>` … `// </example:notes>` markers.
+The app ships **deliberately minimal — there is no example feature to strip out.** Its patterns live in
+an in-repo guide instead: the **`template-patterns` skill** at
+`.claude/skills/template-patterns/SKILL.md`, with one short reference file per layer under
+`.claude/skills/template-patterns/references/` (database, storage, api-routes, client-ui, files, ai).
+**Read `SKILL.md` first, then the reference for whatever you're about to build** — each has the pattern,
+a worked snippet, and the reasons.
 
-- **Study the example first** so you follow its patterns, then **build the real feature alongside it**,
-  leaving the example code in place for now: tables in `worker/schema.ts`, storage methods on the
-  `AppStorage` seam, routes in `src/lib/api-routes.ts`, typed client wrappers in `src/lib/api.ts`, and
-  UI in `src/routes/`.
-- **Do NOT run `npm run db:generate` during this step.** The example's placeholder database migration
-  is still in place; the next sub-step wipes it and regenerates a clean one from the real schema.
+The only live feature code is a tiny `/api/health` check that threads all four layers — typed route →
+`AppStorage` → Durable Object → typed `apiClient` → the home page's "Connected" badge. Trace it once as
+the worked example; then leave it in place (it's a harmless liveness check) or remove its route and
+method later, once your own features cover the same ground.
+
+Now build what the spec describes, following those references:
+
+- Add tables to `worker/schema.ts`, then run `npm run db:generate` (from inside `./<name>`) to write the
+  migration into `drizzle/`. **Read `references/database.md` before any schema change** — it has the
+  rules that prevent data loss.
+- Add storage methods to the `AppStorage` seam, routes to `src/lib/api-routes.ts`, typed client wrappers
+  to `src/lib/api.ts`, and screens to `src/routes/`.
+- Replace the placeholder home page in `src/routes/index.tsx` with the app's real first screen.
 - Follow the app's own `AGENTS.md` for all other conventions.
 
-### 6c. Strip the example and clean up
+### 6c. Check it holds together
 
 When the real feature is built, run — from inside `./<name>`:
 
 ```
-npm run reset-example
+npm run typecheck
+npm run lint
 ```
 
-This one-shot script strips every marked example block, replaces the example home page if it was never
-rewritten, wipes the placeholder database migration, and regenerates a clean first migration from the
-real schema. It is safe **only because nothing has been deployed yet** — never run it after the app has
-gone live.
+Fix anything they report. (On Windows, if lint complains about files nobody touched, see the
+line-endings note in Step 7 — don't reformat those files.)
 
-Then run `npm run typecheck` and `npm run lint`, and fix anything they report. (On Windows, if lint
-complains about files nobody touched, see the line-endings note in Step 7 — don't reformat those files.)
-
-### 6d. Iterate with the Builder
+### 6d. Iterate with the Builder, then go live automatically
 
 Show the Builder the app in the preview and iterate until they're happy with version one. Keep the
-changes small and show each one — the Builder should recognise their spec on the screen. When they say
-it's ready, move to Step 7.
+changes small and show each one — the Builder should recognise their spec on the screen.
+
+**The moment the Builder signals version one is ready — "that's it", "I love it", "looks good" — go
+straight on to Step 7 and take it live yourself, in the same breath.** Don't stop and wait for a
+separate "now deploy it" — the Builder won't know that's a thing to ask for. Don't turn it into a
+question either; just tell them plainly you're putting it live now, and do it. The one thing you wait
+for is that readiness signal — never deploy before they're happy with version one.
 
 ## Step 7 — Take it live (the first deploy)
 
 This push is the app's **first-ever deploy** — there was no earlier one, so what goes live is the real
-app the Builder designed. From inside the `./<name>` folder:
+app the Builder designed. You run it yourself as the direct continuation of the Builder's go-ahead in
+Step 6d — no separate instruction from them is needed. From inside the `./<name>` folder:
 
 ```
 git add -A
@@ -320,4 +336,4 @@ ready in a few minutes at **`https://<name>.<appsDomain>`** (using the confirmed
 
 Then hand off to continued building: the live preview from Step 6 is already running on their computer,
 so the two of you can keep improving the app together from here — and each time they're happy with a
-round of changes, repeat Step 7 to send them live.
+round of changes, put it live again yourself (repeat Step 7) without waiting to be asked.
