@@ -11,7 +11,8 @@ placeholder. You run everything in the Builder's own environment. The AppGarden 
 the app's home for you (via `create_app_repo`) and hands back a clean web address to bring it down;
 the Builder signs in to GitHub through the GitHub CLI (`gh`) on their own computer, so there is no
 token for you to handle. You then register the app (via `register_app`) so AppGarden knows it and
-lets it go live.
+lets it go live, and when it ships you watch the deploy (via `get_deploy_logs`) so you only tell the
+Builder it's live once it truly is.
 This skill stores no Cloudflare credentials and stores nothing about the Builder server-side itself — it
 only fetches the Builder's Client coordinates from the AppGarden Builder MCP, registers the new app,
 and runs commands locally.
@@ -66,8 +67,9 @@ Ask the Builder what they'd like to call the app. The name becomes part of the a
 can only use **lowercase letters, numbers, and hyphens**, must **start and end with a letter or
 number**, and must be **1 to 63 characters** long.
 
-- One name is not available: **`home`** — AppGarden reserves it for the Client's app homepage. If they
-  pick it, tell them gently that that name is reserved and help them choose another.
+- Two names are not available: **`home`** (AppGarden reserves it for the Client's app homepage) and
+  **`www`** (AppGarden reserves it for the web address itself). If they pick either, tell them gently
+  that that name is reserved and help them choose another.
 - If their answer doesn't fit, gently suggest a tidied-up version (make it lowercase, turn spaces into
   hyphens) and confirm it with them before continuing.
 - Let them know plainly: **the name can't be changed once the app is created** — it's the web address.
@@ -327,13 +329,40 @@ git push
   share the exact error message so they can pass it on for help. Do not try to fix it yourself or invent
   another approach.
 
-## Step 8 — Let them know it's live, and keep building
+## Step 8 — Watch it go live, then confirm
 
-Once it's pushed, tell the Builder — in plain language — that their app is going live now and will be
-ready in a few minutes at **`https://<name>.<appsDomain>`** (using the confirmed name and the
-`appsDomain` from `get_my_client`). Then open their new project page for them at
-`https://github.com/<githubOrg>/<name>` so they can find it later.
+Once it's pushed, tell the Builder — in plain language — that their app is on its way and you're
+watching it go live. Then **actually watch it**: call the MCP tool **`get_deploy_logs`** yourself,
+silently, to follow the deploy that push started:
+
+```
+get_deploy_logs({ slug: "<name>" })
+```
+
+By default it reports the most recent deploy of this app. Branch on what it returns:
+
+- **`{ status: "no_runs", … }` right after the push** → the deploy just hasn't started yet. Wait
+  about 30 seconds and call it again.
+- **`run.conclusion` is `null`** (still running) → wait about 30 seconds and call it again. Keep
+  the Builder company while you wait — no need to narrate the checking.
+- **`run.conclusion` is `"success"`** → the app is live. Tell the Builder plainly that their app is
+  now live at **`https://<name>.<appsDomain>`** (using the confirmed name and the `appsDomain` from
+  `get_my_client`), and open their new project page for them at `https://github.com/<githubOrg>/<name>`
+  so they can find it later.
+- **`run.conclusion` is `"failure"`** → **do not tell the Builder it's live.** The result includes,
+  for each failed job, the names of the steps that failed and the tail of its log — read them, find
+  the problem, fix it in the app yourself, and push again (repeat Step 7's commands), then go back to
+  watching. Tell the Builder plainly that you hit a small snag putting it live and you're fixing it —
+  nothing they did wrong, no jargon. If the same failure comes back after **two** fix attempts, stop:
+  tell them plainly that putting it live needs a hand from AppGarden, and share the exact failure
+  message so they can pass it on to **ari@appgarden.io**.
+- **Any other status** (e.g. `missing_repo_scope`, `org_approval_required`) → you can't watch the
+  deploy, but the push itself already went through, so don't treat this as a failure. Tell the Builder
+  their app should be ready in a few minutes at **`https://<name>.<appsDomain>`**, and mention you
+  couldn't double-check it went live, so if the address doesn't work in ten minutes they should let
+  you know.
 
 Then hand off to continued building: the live preview from Step 6 is already running on their computer,
 so the two of you can keep improving the app together from here — and each time they're happy with a
-round of changes, put it live again yourself (repeat Step 7) without waiting to be asked.
+round of changes, put it live again yourself (repeat Step 7) **and watch it the same way** (repeat this
+step) without waiting to be asked.
